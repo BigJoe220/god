@@ -242,52 +242,56 @@ res.status(200).json({
         })
     }
 }
+exports.getAll = async (req,res)=>{
+
+  try {
+    const user = await userModel.find()
+
+    res.status(200).json({
+      message:`All users in the database and the total is:${user.length}`,
+      data: user
+    })
+  } catch (error) {
+     res.status(500).json({
+      message:error.message
+    })
+  }
+}
 exports.changePassword = async (req,res)=>{
 
   try {
-    const {token} = req.params;
-
-    const  {oldPassword,newPassword, confirmPassword}= req.body;
-    
-    const decoded = jwt.verify (token,process.env.JWT_SECRET)
-
-    const user = await userModel.findById(decoded.id)
+    // Get users ID 
+    const userId = req.user.id;
+    const {oldPassword,newPassword,confirmPassword} = req.body;
+    const user = await userModel.findById(userId)
     if (!user) {
-      res.status(404).json({
+      return res.status(404).json({
         message:'user not found'
       })
-      const checkOldPassword = await bcrypt.compare (oldPassword,user.password);
-      if (!checkOldPassword) {
-        return res.status(400).json({
-          message:'Incorrect Password'
-        })
-      }
     }
-    // confrim new password
     if (newPassword !== confirmPassword) {
       return res.status(400).json({
         message:'password is not correct'
       })
     }
-    //  hash the new password
+    const passwordCorrect = await bcrypt.compare(oldPassword,user.password)
+    if (!passwordCorrect) {
+      return res.status(400).json({
+        message:'Old password Incorrect'
+      })
+    }
     const salt = await bcrypt.genSalt(10)
     const hashedPassword = await bcrypt.hash(newPassword,salt)
 
-    // save the new password
-    user.password = hashedPassword 
+
+    user.password = hashedPassword
     await user.save()
 
-    return res.status(200).json({
-      message: 'password changed successfully'
+    res.status(200).json({
+      message:'password changed successfuly'
     })
-
   } catch (error) {
-    if (error instanceof jwt.JsonWebTokenError) {
-      return res.status(500).json({
-        message:'session time out,please login to your account'
-      })
-    }
-    res.status(500).json({
+     res.status(500).json({
       message:error.message
     })
   }
